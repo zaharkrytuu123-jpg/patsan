@@ -1,0 +1,117 @@
+package ua.patsan;
+
+import com.mojang.serialization.Codec;
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
+import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.DoorBlock;
+
+public class PatsanMod implements ModInitializer {
+    static Item PHONE, CROWBAR, WIRE, MASK;
+    static AttachmentType<Integer> MONEY, DEBT;
+    static AttachmentType<Long> DUE;
+
+    static Identifier id(String p) { return Identifier.fromNamespaceAndPath("patsan", p); }
+
+    static Item item(String name, int stack) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(stack)));
+    }
+
+    @Override
+    public void onInitialize() {
+        PHONE = item("phone", 1);
+        CROWBAR = item("crowbar", 1);
+        WIRE = item("copper_wire", 64);
+        MASK = item("gas_mask", 1);
+        MONEY = AttachmentRegistry.create(id("money"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 200));
+        DEBT = AttachmentRegistry.create(id("debt"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
+        DUE = AttachmentRegistry.create(id("due"), b -> b.persistent(Codec.LONG).copyOnDeath().initializer(() -> 0L));
+
+        City.init();
+
+        UseItemCallback.EVENT.register((player, level, hand) -> {
+            if (!player.getItemInHand(hand).is(PHONE)) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer p) Menus.phone(p);
+            return InteractionResult.SUCCESS;
+        });
+
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
+            var state = level.getBlockState(hit.getBlockPos());
+            if (!player.getItemInHand(hand).is(CROWBAR) || !(state.getBlock() instanceof DoorBlock door)) return InteractionResult.PASS;
+            if (player instanceof ServerPlayer p) {
+                door.setOpen(p, level, state, hit.getBlockPos(), !state.getValue(DoorBlock.OPEN));
+                if (p.getRandom().nextInt(100) < 40) City.arrest(p);
+            }
+            return InteractionResult.SUCCESS;
+        });
+
+        // Колектори: кожні 2 хвилини після прострочення
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                if (p.tickCount % 2400 != 0 || p.getAttachedOrCreate(DEBT) == 0) continue;
+                var level = p.level();
+                if (level.getGameTime() < p.getAttachedOrCreate(DUE)) continue;
+                for (int i = 0; i < 2; i++) {
+                    var mob = EntityType.VINDICATOR.spawn(level, p.blockPosition().offset(6 + i, 0, 6), EntitySpawnReason.EVENT);
+                    if (mob == null) continue;
+                    mob.setCustomName(Component.literal("Колектор"));
+                    mob.setTarget(p);
+                }
+                say(p, "Борг сам себе не поверне!");
+            }
+        });
+    }
+
+    static void say(ServerPlayer p, String text) { p.displayClientMessage(Component.literal(text), false); }
+
+    static void give(ServerPlayer p, ItemStack stack) {
+        if (!p.getInventory().add(stack)) p.drop(stack, false);
+    }
+
+    static void money(ServerPlayer p, int delta) { p.setAttached(MONEY, p.getAttachedOrCreate(MONEY) + delta); }
+
+    static void loan(ServerPlayer p) {
+        if (p.getAttachedOrCreate(DEBT) > 0) { say(p, "Спершу поверни старий борг."); return; }
+        p.setAttached(DEBT, 1200);
+        p.setAttached(DUE, p.level().getGameTime() + 12000);
+        money(p, 1000);
+    }
+
+    static void repay(ServerPlayer p) {
+        int debt = p.getAttachedOrCreate(DEBT);
+        if (debt == 0) return;
+        if (p.getAttachedOrCreate(MONEY) < debt) { say(p, "Не вистачає грошей."); return; }
+        money(p, -debt);
+        p.setAttached(DEBT, 0);
+    }
+
+    static void sell(ServerPlayer p, Item item, int price) {
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(item)) { inv.removeItem(i, 1); money(p, price); return; }
+        }
+        say(p, "У тебе немає цієї речі.");
+    }
+
+    static void buy(ServerPlayer p, Item item, int price) {
+        if (p.getAttachedOrCreate(MONEY) < price) { say(p, "Не вистачає грошей."); return; }
+        money(p, -price);
+        give(p, new ItemStack(item));
+    }
+}

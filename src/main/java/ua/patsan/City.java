@@ -72,6 +72,7 @@ final class City {
             else if (tags.contains("patsan_gopnik")) {
                 if (Menus.pay(p, 20)) PatsanMod.say(p, "Гопнік: Дякую за внесок на район.");
             } else if (tags.contains("patsan_walker")) PatsanMod.say(p, "Перехожий: Не затримуй, на зміну спізнююсь.");
+            else if (tags.contains("patsan_resident")) PatsanMod.say(p, "Мешканець: Чого ти тут ходиш? Зараз поліцію викличу!");
             else {
                 String[] lines = {"Шапку вдягни, бандит!", "У мої часи дроти з дахів не тягали.", "Їв сьогодні? Бачу, що ні.", "Я все бачу з вікна!"};
                 PatsanMod.say(p, "Бабуся: " + lines[p.getRandom().nextInt(lines.length)]);
@@ -147,7 +148,7 @@ final class City {
 
     static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin) {
         var server = w.getServer();
-        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:1b,Invulnerable:1b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
+        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:0b,Invulnerable:0b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
             pos.getX(), pos.getY(), pos.getZ(), skin, tag, name);
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(w).withSuppressedOutput(), cmd);
     }

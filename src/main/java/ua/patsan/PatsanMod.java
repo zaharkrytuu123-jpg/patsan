@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DoorBlock;
 
 public class PatsanMod implements ModInitializer {
-    static Item PHONE, CROWBAR, WIRE, MASK, MASK_GP, MASK_PMK, MASK_RARE, BAT, IPHONE, KEYS, WALLET, CHAIN, PLAYER_K7;
+    static Item PHONE, CROWBAR, WIRE, MASK, MASK_GP, MASK_PMK, MASK_RARE, BAT, IPHONE, KEYS, WALLET, CHAIN, PLAYER_K7, LOCKPICK;
     static AttachmentType<Integer> MONEY, DEBT;
     static AttachmentType<Long> DUE;
 
@@ -54,6 +54,7 @@ public class PatsanMod implements ModInitializer {
         WALLET = item("wallet", 16);
         CHAIN = item("gold_chain", 16);
         PLAYER_K7 = item("cassette_player", 16);
+        LOCKPICK = item("lockpick", 16);
         Extra.init();
         MONEY = AttachmentRegistry.create(id("money"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 200)
             .syncWith(net.minecraft.network.codec.ByteBufCodecs.VAR_INT, net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate.targetOnly()));
@@ -70,13 +71,25 @@ public class PatsanMod implements ModInitializer {
         });
 
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            var state = level.getBlockState(hit.getBlockPos());
-            if (!player.getItemInHand(hand).is(CROWBAR) || !(state.getBlock() instanceof DoorBlock door)) return InteractionResult.PASS;
-            if (player instanceof ServerPlayer p) {
-                door.setOpen(p, level, state, hit.getBlockPos(), !state.getValue(DoorBlock.OPEN));
-                if (p.getRandom().nextInt(100) < 40) City.arrest(p);
+            var pos = hit.getBlockPos();
+            var state = level.getBlockState(pos);
+            if (player instanceof ServerPlayer p && state.getBlock() instanceof DoorBlock door) {
+                if (!p.getItemInHand(hand).is(LOCKPICK) && !p.getItemInHand(hand).is(CROWBAR)) {
+                    PatsanMod.say(p, "Двері замкнені. Потрібна відмичка.");
+                    return InteractionResult.FAIL;
+                }
+                if (!level.isClientSide()) {
+                    ItemStack tool = p.getItemInHand(hand);
+                    if (tool.is(LOCKPICK)) tool.shrink(1);
+                    door.setOpen(p, level, state, pos, !state.getValue(DoorBlock.OPEN));
+                    Extra.crime(p, "Ти зламав замок! Поліція шукає тебе.");
+                }
+                return InteractionResult.SUCCESS;
             }
-            return InteractionResult.SUCCESS;
+            if (player instanceof ServerPlayer p && state.is(net.minecraft.world.level.block.Blocks.BARREL)) {
+                if (!level.isClientSide()) Extra.crime(p, "Ти почав обшук бочки! Поліція шукає тебе.");
+            }
+            return InteractionResult.PASS;
         });
 
         // Колектори: кожні 2 хвилини після прострочення

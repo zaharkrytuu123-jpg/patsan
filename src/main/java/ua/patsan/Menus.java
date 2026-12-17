@@ -92,8 +92,8 @@ final class Menus {
 
     static final Item[] LOOT = {Items.DIAMOND, Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.GOLD_NUGGET,
         Items.IRON_INGOT, Items.QUARTZ, Items.REDSTONE, Items.GLASS_BOTTLE, Items.STRING, Items.BRICK,
-        PatsanMod.IPHONE, PatsanMod.KEYS, PatsanMod.WALLET, PatsanMod.CHAIN, PatsanMod.PLAYER_K7};
-    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4, 250, 15, 80, 220, 100};
+        PatsanMod.IPHONE, PatsanMod.KEYS, PatsanMod.WALLET, PatsanMod.CHAIN, PatsanMod.PLAYER_K7, Items.BREAD, Items.COOKED_BEEF, Items.COAL, Items.IRON_NUGGET, Items.STRING, Items.LEATHER, Items.PAPER, Items.GUNPOWDER, Items.ARROW, Items.GOLDEN_APPLE};
+    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4, 250, 15, 80, 220, 100, 5, 18, 12, 8, 5, 10, 4, 15, 3, 100};
 
     static void pawn(ServerPlayer p) {
         List<Btn> list = new java.util.ArrayList<>();
@@ -119,6 +119,7 @@ final class Menus {
         open(p, "Магазин спорядження", List.of(
             new Btn(11, PatsanMod.CROWBAR, "Лом", "Відчиняє залізні двері. Ціна: 300", q -> { if (pay(q, 300)) PatsanMod.give(q, new ItemStack(PatsanMod.CROWBAR)); shop(q); }),
             new Btn(13, PatsanMod.BAT, "Бита", "Для бійки. Ціна: 150", q -> { if (pay(q, 150)) PatsanMod.give(q, new ItemStack(PatsanMod.BAT)); shop(q); }),
+            new Btn(14, PatsanMod.LOCKPICK, "Відмичка", "Одноразова. Ціна: 50", q -> { if (pay(q, 50)) PatsanMod.give(q, new ItemStack(PatsanMod.LOCKPICK)); shop(q); }),
             new Btn(15, Items.LEATHER_CHESTPLATE, "Куртка", "Захист. Ціна: 200", q -> { if (pay(q, 200)) PatsanMod.give(q, new ItemStack(Items.LEATHER_CHESTPLATE)); shop(q); })));
     }
 

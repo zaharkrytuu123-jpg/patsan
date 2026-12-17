@@ -72,7 +72,6 @@ final class City {
             else if (tags.contains("patsan_gopnik")) {
                 if (Menus.pay(p, 20)) PatsanMod.say(p, "Гопнік: Дякую за внесок на район.");
             } else if (tags.contains("patsan_walker")) PatsanMod.say(p, "Перехожий: Не затримуй, на зміну спізнююсь.");
-            else if (tags.contains("patsan_resident")) PatsanMod.say(p, "Мешканець: Чого ти тут ходиш? Зараз поліцію викличу!");
             else {
                 String[] lines = {"Шапку вдягни, бандит!", "У мої часи дроти з дахів не тягали.", "Їв сьогодні? Бачу, що ні.", "Я все бачу з вікна!"};
                 PatsanMod.say(p, "Бабуся: " + lines[p.getRandom().nextInt(lines.length)]);
@@ -89,6 +88,18 @@ final class City {
             if (now % 12000 == 0) { refill(w, o); Big.refill(w, o); }
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (p.level() != w) continue;
+                // Гопники можуть кинутися на гравця; охоронець живе 8 секунд, щоб не спамити мобами.
+                if (now % 100 == 0 && p.getAttachedOrCreate(JAIL) == 0) {
+                    boolean nearbyGopnik = !w.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
+                        p.getBoundingBox().inflate(9), e -> e.getTags().contains("patsan_gopnik")).isEmpty();
+                    String thugTag = "thug_guard_" + p.getUUID();
+                    boolean guardExists = !w.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
+                        p.getBoundingBox().inflate(18), e -> e.getTags().contains(thugTag)).isEmpty();
+                    if (nearbyGopnik && !guardExists) {
+                        var thug = EntityType.VINDICATOR.spawn(w, p.blockPosition().offset(2, 0, 2), EntitySpawnReason.EVENT);
+                        if (thug != null) { thug.setCustomName(Component.literal("Гопнік")); thug.addTag(thugTag); thug.setTarget(p); }
+                    }
+                }
                 long until = p.getAttachedOrCreate(JAIL);
                 if (until > 0) {
                     BlockPos cell = o.offset(58, 1, 22);
@@ -148,7 +159,7 @@ final class City {
 
     static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin) {
         var server = w.getServer();
-        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:0b,Invulnerable:0b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
+        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:1b,Invulnerable:1b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
             pos.getX(), pos.getY(), pos.getZ(), skin, tag, name);
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(w).withSuppressedOutput(), cmd);
     }

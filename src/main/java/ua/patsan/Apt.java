@@ -40,16 +40,6 @@ final class Apt {
         if (y > top + 1) return null;
         if (y == top + 1) return of(x == 13 && z == 7 ? Blocks.BARREL : Blocks.AIR);
         int ly = y % 4;
-        int roomCol = x < 8 ? 0 : x < 17 ? 1 : 2;
-        int roomSide = z < 7 ? 0 : 1;
-        int roomX0 = roomCol == 0 ? 1 : roomCol == 1 ? 9 : 18;
-        int roomWidth = roomCol == 2 ? 7 : roomCol == 1 ? 8 : 7;
-        int roomFloor = y / 4;
-        if (y > 0 && ly == 2 && x == roomX0 + roomWidth - 2
-            && z == (roomSide == 0 ? 2 : 12)
-            && hasCamera(roomSeed(seed, roomFloor, roomCol, roomSide)))
-            return of(Blocks.OBSERVER).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING,
-                roomSide == 0 ? Direction.SOUTH : Direction.NORTH);
         if (floors == 9 && x == 28 && z == 13 && y == 0) return ladder();
         // сходи
         if ((x == 27 || x == 28) && z >= 2 && z <= 5) {
@@ -118,12 +108,7 @@ final class Apt {
 
     static BlockState ladder() { return of(Blocks.LADDER).setValue(LadderBlock.FACING, Direction.WEST); }
 
-    // Рідкісні події генеруються окремо для кожної квартири.
-    static long roomSeed(long seed, int floor, int col, int side) {
-        return mix(seed + floor * 1009L + col * 101L + side * 17L + 1);
-    }
-    static boolean hasCamera(long seed) { return mix(seed + 99) % 100 < 7; }
-    static boolean hasResident(long seed) { return mix(seed + 199) % 100 < 11; }
+    static boolean hasCamera(long seed) { return mix(seed + 99) % 2 == 0; }
 
     static final int[] SHELVES = {4, 6, 8, 10, 18, 20, 22, 24};
 
@@ -144,18 +129,7 @@ final class Apt {
         return of(Blocks.AIR);
     }
 
-    static final java.util.Set<Long> POPULATED = new java.util.HashSet<>();
-
     static void loot(ServerLevel w, BlockPos base, long seed) {
-        if (POPULATED.add(base.asLong())) {
-            for (int floor = 0; floor < floors(seed); floor++) for (int col = 0; col < 3; col++) for (int side = 0; side < 2; side++) {
-                long room = roomSeed(seed, floor, col, side);
-                if (!hasResident(room)) continue;
-                int x = col == 0 ? 3 : col == 1 ? 12 : 21;
-                int z = side == 0 ? 3 : 11;
-                City.npc(w, base.offset(x, floor * 4 + 1, z), "Мешканець", "patsan_resident", "walker");
-            }
-        }
         City.fill(w, base.offset(13, floors(seed) * 4 + 1, 7), new ItemStack(PatsanMod.WIRE, 4));
         if (floors(seed) == 9) {
             City.fill(w, base.offset(8, -5, 4), new ItemStack(PatsanMod.WIRE, 6));

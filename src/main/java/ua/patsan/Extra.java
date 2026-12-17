@@ -20,22 +20,14 @@ final class Extra {
     static AttachmentType<Integer> HOME, RENTED;
     static AttachmentType<Long> HOME_UNTIL;
     static final Map<UUID, Long> ALARM = new HashMap<>();
+    static final Map<UUID, BlockPos> CRIME_POS = new HashMap<>();
 
     static final Map<UUID, Long> BEATEN = new HashMap<>();
 
-    static void crime(ServerPlayer p, String message) {
-        long now = p.level().getGameTime();
-        if (!ALARM.containsKey(p.getUUID())) {
-            ALARM.put(p.getUUID(), now);
-            PatsanMod.say(p, message + " 10 секунд до приїзду!");
-        }
-    }
-
     static void init() {
         net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-            if (!(player instanceof ServerPlayer p) || !entity.getTags().stream().anyMatch(t -> t.startsWith("patsan_"))) return net.minecraft.world.InteractionResult.PASS;
-            crime(p, "Ти напав на NPC!");
-            if (!p.getItemInHand(hand).is(PatsanMod.BAT) || !entity.getTags().contains("patsan_walker")) return net.minecraft.world.InteractionResult.PASS;
+            if (!(player instanceof ServerPlayer p) || !p.getItemInHand(hand).is(PatsanMod.BAT)
+                || !entity.getTags().contains("patsan_walker")) return net.minecraft.world.InteractionResult.PASS;
             long now = p.level().getGameTime();
             if (now < BEATEN.getOrDefault(entity.getUUID(), 0L)) {
                 PatsanMod.say(p, "Кишені вже порожні.");
@@ -45,8 +37,8 @@ final class Extra {
                 PatsanMod.money(p, money);
                 PatsanMod.say(p, "З перехожого випало " + money + "$");
                 if (p.getRandom().nextInt(100) < 35 && !ALARM.containsKey(p.getUUID())) {
-                    ALARM.put(p.getUUID(), now);
-                    PatsanMod.say(p, "Хтось викликав міліцію! Вона буде через 30 секунд.");
+                    ALARM.put(p.getUUID(), now); CRIME_POS.put(p.getUUID(), p.blockPosition());
+                    PatsanMod.say(p, "Хтось викликав міліцію! Вона прибуде до місця злочину.");
                 }
             }
             return net.minecraft.world.InteractionResult.SUCCESS;
@@ -54,7 +46,7 @@ final class Extra {
         HOME = AttachmentRegistry.create(PatsanMod.id("home"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
         HOME_UNTIL = AttachmentRegistry.create(PatsanMod.id("home_until"), b -> b.persistent(Codec.LONG).copyOnDeath().initializer(() -> 0L));
         RENTED = AttachmentRegistry.create(PatsanMod.id("rented"), b -> b.persistent(Codec.INT).initializer(() -> 0));
-        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { ALARM.clear(); BEATEN.clear(); });
+        ServerLifecycleEvents.SERVER_STOPPED.register(s -> { ALARM.clear(); CRIME_POS.clear(); BEATEN.clear(); });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ServerLevel w = server.overworld();
@@ -71,13 +63,18 @@ final class Extra {
                 }
                 Long start = ALARM.get(p.getUUID());
                 if (start == null) {
+                    if (p.getAttachedOrCreate(City.JAIL) == 0 && camera(o, p.blockPosition())) {
+                        ALARM.put(p.getUUID(), now); CRIME_POS.put(p.getUUID(), p.blockPosition());
+                        PatsanMod.say(p, "Камера зафіксувала злочин! Поліція їде до місця події.");
+                    }
                     continue;
                 }
                 long t = now - start;
-                if (t < 200) continue;
+                if (t < 600) continue;
                 String tag = "police_" + p.getUUID();
-                if (t == 200) {
-                    for (int i = 0; i < 2; i++) City.npc(w, spawnSpot(w, p.blockPosition(), i), "Міліція", tag, "police");
+                if (t == 600) {
+                    BlockPos crime = CRIME_POS.getOrDefault(p.getUUID(), p.blockPosition());
+                    for (int i = 0; i < 2; i++) City.npc(w, spawnSpot(w, crime, i), "Міліція", tag, "police");
                     PatsanMod.say(p, "Стояти! Міліція!");
                 }
                 var police = w.getEntitiesOfClass(Entity.class, p.getBoundingBox().inflate(96), e -> e.getTags().contains(tag));
@@ -87,9 +84,9 @@ final class Extra {
                     if (e.distanceToSqr(p) < 2.5) caught = true;
                 }
                 if (caught) City.arrest(p);
-                if (caught || t > 2400 || police.isEmpty() && t > 220) {
+                if (caught || t > 1800 || police.isEmpty() && t > 620) {
                     police.forEach(Entity::discard);
-                    ALARM.remove(p.getUUID());
+                    ALARM.remove(p.getUUID()); CRIME_POS.remove(p.getUUID());
                     if (!caught) PatsanMod.say(p, "Ти відірвався від міліції.");
                 }
             }
@@ -126,7 +123,7 @@ final class Extra {
 
     static void chase(ServerLevel w, Entity e, ServerPlayer p) {
         double dx = p.getX() - e.getX(), dz = p.getZ() - e.getZ(), len = Math.max(0.01, Math.sqrt(dx * dx + dz * dz));
-        double x = e.getX() + dx / len * 0.42, y = e.getY(), z = e.getZ() + dz / len * 0.42;
+        double x = e.getX() + dx / len * 0.24, y = e.getY(), z = e.getZ() + dz / len * 0.24;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         if (!free(w, x, y, z)) {
             if (free(w, x, y + 1, z)) y += 1;

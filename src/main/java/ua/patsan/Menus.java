@@ -92,8 +92,8 @@ final class Menus {
 
     static final Item[] LOOT = {Items.DIAMOND, Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.GOLD_NUGGET,
         Items.IRON_INGOT, Items.QUARTZ, Items.REDSTONE, Items.GLASS_BOTTLE, Items.STRING, Items.BRICK,
-        PatsanMod.IPHONE, PatsanMod.KEYS, PatsanMod.WALLET, PatsanMod.CHAIN, PatsanMod.PLAYER_K7, Items.BREAD, Items.COOKED_BEEF, Items.COAL, Items.IRON_NUGGET, Items.STRING, Items.LEATHER, Items.PAPER, Items.GUNPOWDER, Items.ARROW, Items.GOLDEN_APPLE};
-    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4, 250, 15, 80, 220, 100, 5, 18, 12, 8, 5, 10, 4, 15, 3, 100};
+        PatsanMod.IPHONE, PatsanMod.KEYS, PatsanMod.WALLET, PatsanMod.CHAIN, PatsanMod.PLAYER_K7};
+    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4, 250, 15, 80, 220, 100};
 
     static void pawn(ServerPlayer p) {
         List<Btn> list = new java.util.ArrayList<>();
@@ -116,11 +116,58 @@ final class Menus {
     }
 
     static void shop(ServerPlayer p) {
-        open(p, "Магазин спорядження", List.of(
-            new Btn(11, PatsanMod.CROWBAR, "Лом", "Відчиняє залізні двері. Ціна: 300", q -> { if (pay(q, 300)) PatsanMod.give(q, new ItemStack(PatsanMod.CROWBAR)); shop(q); }),
-            new Btn(13, PatsanMod.BAT, "Бита", "Для бійки. Ціна: 150", q -> { if (pay(q, 150)) PatsanMod.give(q, new ItemStack(PatsanMod.BAT)); shop(q); }),
-            new Btn(14, PatsanMod.LOCKPICK, "Відмичка", "Одноразова. Ціна: 50", q -> { if (pay(q, 50)) PatsanMod.give(q, new ItemStack(PatsanMod.LOCKPICK)); shop(q); }),
-            new Btn(15, Items.LEATHER_CHESTPLATE, "Куртка", "Захист. Ціна: 200", q -> { if (pay(q, 200)) PatsanMod.give(q, new ItemStack(Items.LEATHER_CHESTPLATE)); shop(q); })));
+        open(p, "Магазин — відділи", List.of(
+            new Btn(10, Items.IRON_INGOT, "Взлом", "Відмички та інструменти", Menus::breakIn),
+            new Btn(12, Items.IRON_SWORD, "Зброя", "Ніж, біта, пістолет та спорядження", Menus::weapons),
+            new Btn(14, Items.CHEST, "Меблі для дому", "Предмети для облаштування квартири", Menus::furniture),
+            new Btn(16, Items.COOKED_BEEF, "Їжа та побут", "Їжа, світло та корисні речі", Menus::supplies),
+            new Btn(22, Items.EMERALD, "Інше", "Різні корисні товари", Menus::extras)));
+    }
+
+    static void buy(ServerPlayer p, Item item, int price, String title, Runnable refresh) {
+        if (pay(p, price)) PatsanMod.give(p, new ItemStack(item));
+        refresh.run();
+    }
+
+    static void breakIn(ServerPlayer p) {
+        open(p, "Магазин — взлом", List.of(
+            new Btn(10, Items.TRIPWIRE_HOOK, "Відмичка", "Одноразова. Ціна: 50", q -> { if (pay(q,50)) PatsanMod.give(q,new ItemStack(Items.TRIPWIRE_HOOK)); breakIn(q); }),
+            new Btn(12, PatsanMod.CROWBAR, "Лом", "Інструмент для грубого злому. Ціна: 1500", q -> { if (pay(q,1500)) PatsanMod.give(q,new ItemStack(PatsanMod.CROWBAR)); breakIn(q); }),
+            new Btn(14, Items.SHEARS, "Набір втечі", "Одноразовий предмет для втечі з камери. Ціна: 500", q -> { if (pay(q,500)) PatsanMod.give(q,new ItemStack(Items.SHEARS)); breakIn(q); }),
+            new Btn(31, Items.ARROW, "Назад", "До відділів магазину", Menus::shop)));
+    }
+
+    static void weapons(ServerPlayer p) {
+        open(p, "Магазин — зброя", List.of(
+            new Btn(10, Items.IRON_SWORD, "Ніж", "Ціна: 250", q -> { if (pay(q,250)) PatsanMod.give(q,new ItemStack(Items.IRON_SWORD)); weapons(q); }),
+            new Btn(12, PatsanMod.BAT, "Біта", "Ціна: 150", q -> { if (pay(q,150)) PatsanMod.give(q,new ItemStack(PatsanMod.BAT)); weapons(q); }),
+            new Btn(14, Items.CROSSBOW, "Пістолет (макет)", "Ціна: 900. Для рольової гри", q -> { if (pay(q,900)) PatsanMod.give(q,new ItemStack(Items.CROSSBOW)); weapons(q); }),
+            new Btn(16, Items.LEATHER_CHESTPLATE, "Бронежилет", "Ціна: 650", q -> { if (pay(q,650)) PatsanMod.give(q,new ItemStack(Items.LEATHER_CHESTPLATE)); weapons(q); }),
+            new Btn(19, Items.SHIELD, "Щит", "Ціна: 400", q -> { if (pay(q,400)) PatsanMod.give(q,new ItemStack(Items.SHIELD)); weapons(q); }),
+            new Btn(31, Items.ARROW, "Назад", "До відділів магазину", Menus::shop)));
+    }
+
+    static void furniture(ServerPlayer p) {
+        Item[] goods = {Items.WHITE_BED,Items.OAK_STAIRS,Items.BARREL,Items.CHEST,Items.FURNACE,Items.JUKEBOX,Items.PAINTING,Items.FLOWER_POT,Items.LANTERN,Items.RED_CARPET,Items.BOOKSHELF,Items.ITEM_FRAME};
+        String[] names = {"Ліжко","Стілець","Шафа-бочка","Скриня","Піч","Музичний центр","Картина","Квітка","Лампа","Килим","Книжкова шафа","Рамка"};
+        List<Btn> list = new java.util.ArrayList<>();
+        for (int i=0;i<goods.length;i++) { final Item it=goods[i]; final String nm=names[i]; final int cost= new int[]{180,60,120,150,220,300,80,45,90,50,160,35}[i]; list.add(new Btn(i,it,nm,"Ціна: "+cost,q->{if(pay(q,cost)) PatsanMod.give(q,new ItemStack(it)); furniture(q);})); }
+        list.add(new Btn(31,Items.ARROW,"Назад","До відділів магазину",Menus::shop)); open(p,"Магазин — меблі для дому",list);
+    }
+
+    static void supplies(ServerPlayer p) {
+        open(p,"Магазин — їжа та побут",List.of(
+            new Btn(10,Items.BREAD,"Хліб","Ціна: 10",q->{if(pay(q,10)) PatsanMod.give(q,new ItemStack(Items.BREAD,2)); supplies(q);}),
+            new Btn(12,Items.COOKED_BEEF,"М'ясо","Ціна: 30",q->{if(pay(q,30)) PatsanMod.give(q,new ItemStack(Items.COOKED_BEEF,2)); supplies(q);}),
+            new Btn(14,Items.TORCH,"Смолоскипи","Ціна: 20",q->{if(pay(q,20)) PatsanMod.give(q,new ItemStack(Items.TORCH,8)); supplies(q);}),
+            new Btn(31,Items.ARROW,"Назад","До відділів магазину",Menus::shop)));
+    }
+
+    static void extras(ServerPlayer p) {
+        open(p,"Магазин — інше",List.of(
+            new Btn(10,Items.CLOCK,"Годинник","Ціна: 100",q->{if(pay(q,100)) PatsanMod.give(q,new ItemStack(Items.CLOCK)); extras(q);}),
+            new Btn(12,Items.COMPASS,"Компас","Ціна: 80",q->{if(pay(q,80)) PatsanMod.give(q,new ItemStack(Items.COMPASS)); extras(q);}),
+            new Btn(31,Items.ARROW,"Назад","До відділів магазину",Menus::shop)));
     }
 
     static void race(ServerPlayer p) {

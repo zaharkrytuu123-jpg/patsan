@@ -93,6 +93,19 @@ final class Extra {
         });
     }
 
+    /** Реєструє злочин, запам’ятовує його місце та запускає 10-секундний таймер поліції. */
+    static void crime(ServerPlayer player, String message) {
+        if (player == null || player.level().isClientSide()) return;
+        UUID id = player.getUUID();
+        long now = player.level().getGameTime();
+        // Не перезапускаємо таймер, якщо розшук уже триває.
+        if (!ALARM.containsKey(id)) {
+            ALARM.put(id, now);
+            CRIME_POS.put(id, player.blockPosition());
+        }
+        PatsanMod.say(player, message);
+    }
+
     static boolean camera(BlockPos o, BlockPos p) {
         int rx = p.getX() - o.getX(), ry = p.getY() - o.getY(), rz = p.getZ() - o.getZ();
         if (ry < -5 || ry > -2) return false;

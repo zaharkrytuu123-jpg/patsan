@@ -31,7 +31,12 @@ final class Apt {
     static BlockState block(int x, int y, int z, long seed) {
         if (x < 0 || x >= W || z < 0 || z >= D) return null;
         int floors = floors(seed), top = floors * 4;
-        if (y < 0) return floors == 9 && y >= -6 ? bunker(x, y, z) : null;
+        if (y < 0) {
+            if (floors != 9 || y < -6) return null;
+            if (x == 14 && y == -2 && z == 1 && hasCamera(seed))
+                return of(Blocks.OBSERVER).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, Direction.SOUTH);
+            return bunker(x, y, z);
+        }
         if (y > top + 1) return null;
         if (y == top + 1) return of(x == 13 && z == 7 ? Blocks.BARREL : Blocks.AIR);
         int ly = y % 4;
@@ -103,9 +108,22 @@ final class Apt {
 
     static BlockState ladder() { return of(Blocks.LADDER).setValue(LadderBlock.FACING, Direction.WEST); }
 
+    static boolean hasCamera(long seed) { return mix(seed + 99) % 2 == 0; }
+
+    static final int[] SHELVES = {4, 6, 8, 10, 18, 20, 22, 24};
+
     static BlockState bunker(int x, int y, int z) {
         if (x == 28 && z == 13) return y == -6 ? of(Blocks.STONE_BRICKS) : ladder();
-        if (x == 0 || x == W - 1 || z == 0 || z == D - 1 || y == -6 || y == -1) return of(Blocks.STONE_BRICKS);
+        if (y == -6) return of(Blocks.SMOOTH_STONE);
+        if (y == -1) return of(Blocks.STONE_BRICKS);
+        if (x == 0 || x == W - 1 || z == 0 || z == D - 1)
+            return of(y == -5 ? Blocks.GREEN_TERRACOTTA : y == -4 ? Blocks.GREEN_CONCRETE : Blocks.LIGHT_GRAY_CONCRETE);
+        if (z == 1 && y == -4)
+            for (int s : SHELVES) if (s == x)
+                return of(Blocks.SPRUCE_SHELF).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH);
+        if (z == 12 && (y == -5 || y == -3) && x >= 3 && x <= 22 && x % 5 != 2) return of(Blocks.SPRUCE_SLAB);
+        if (x == 14 && z >= 2 && z <= 5 && y <= -4) return of(Blocks.IRON_BARS);
+        if (y == -5 && z == 10 && (x == 6 || x == 7)) return of(Blocks.CAULDRON);
         if (x == 8 && z == 4 && y == -5) return of(Blocks.BARREL);
         if (x % 6 == 3 && z == 7 && y == -2) return of(Blocks.SEA_LANTERN);
         return of(Blocks.AIR);
@@ -113,15 +131,34 @@ final class Apt {
 
     static void loot(ServerLevel w, BlockPos base, long seed) {
         City.fill(w, base.offset(13, floors(seed) * 4 + 1, 7), new ItemStack(PatsanMod.WIRE, 4));
-        if (floors(seed) == 9) City.fill(w, base.offset(8, -5, 4), new ItemStack(PatsanMod.MASK), new ItemStack(PatsanMod.WIRE, 6));
+        if (floors(seed) == 9) {
+            City.fill(w, base.offset(8, -5, 4), new ItemStack(PatsanMod.WIRE, 6));
+            for (int s : SHELVES) City.fill(w, base.offset(s, -4, 1), mask(w), ItemStack.EMPTY, ItemStack.EMPTY);
+        }
         for (int f = 0; f < floors(seed); f++)
             for (int col = 0; col < 3; col++)
                 for (int z : new int[]{5, 9}) {
                     int x0 = col == 0 ? 1 : col == 1 ? 9 : 18, width = col == 1 ? 8 : 7;
                     int y = f * 4 + 1;
                     boolean mirrored = (flat(seed, x0, y, z) >> 3 & 1) == 1;
-                    City.fill(w, base.offset(mirrored ? x0 : x0 + width - 1, y, z), random(w), random(w));
+                    BlockPos at = base.offset(mirrored ? x0 : x0 + width - 1, y, z);
+                    if (rented(w, at)) continue;
+                    City.fill(w, at, random(w), random(w));
                 }
+    }
+
+    static boolean rented(ServerLevel w, BlockPos at) {
+        Long packed = w.getAttached(City.ORIGIN);
+        if (packed == null) return false;
+        int mask = w.getAttachedOrCreate(Extra.RENTED);
+        for (int t = 0; t < 3; t++)
+            if ((mask & (1 << t)) != 0 && BlockPos.of(packed).offset(Extra.barrel(t)).equals(at)) return true;
+        return false;
+    }
+
+    static ItemStack mask(ServerLevel w) {
+        int r = w.random.nextInt(100);
+        return r < 40 ? ItemStack.EMPTY : new ItemStack(r < 65 ? PatsanMod.MASK : r < 83 ? PatsanMod.MASK_GP : r < 96 ? PatsanMod.MASK_PMK : PatsanMod.MASK_RARE);
     }
 
     static ItemStack random(ServerLevel w) {

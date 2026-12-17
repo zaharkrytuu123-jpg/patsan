@@ -23,11 +23,17 @@ final class Menus {
         SimpleContainer box = new SimpleContainer(36);
         for (Btn b : buttons) {
             ItemStack s = new ItemStack(b.icon());
-            s.set(DataComponents.CUSTOM_NAME, Component.literal(b.name()));
+            var price = java.util.regex.Pattern.compile("(?:Ціна|годину): (\\d+)").matcher(b.info());
+            s.set(DataComponents.CUSTOM_NAME, Component.literal(price.find() ? b.name() + " — " + price.group(1) + "$" : b.name()));
             s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal(b.info()),
                 Component.literal("Баланс: " + player.getAttachedOrCreate(PatsanMod.MONEY)
                     + " | Борг: " + player.getAttachedOrCreate(PatsanMod.DEBT)))));
             box.setItem(b.slot(), s);
+        }
+        for (int i = 0; i < 36; i++) if (box.getItem(i).isEmpty()) {
+            ItemStack pane = new ItemStack(title.equals("Телефон") ? Items.BLACK_STAINED_GLASS_PANE : Items.GRAY_STAINED_GLASS_PANE);
+            pane.set(DataComponents.CUSTOM_NAME, Component.literal(" "));
+            box.setItem(i, pane);
         }
         player.openMenu(new SimpleMenuProvider((id, inv, who) -> new ChestMenu(MenuType.GENERIC_9x4, id, inv, box, 4) {
             @Override
@@ -54,11 +60,7 @@ final class Menus {
         return true;
     }
 
-    static void bank(ServerPlayer p) {
-        open(p, "Банк", List.of(
-            new Btn(11, Items.GOLD_INGOT, "Кредит 1000", "Повернути 1200 за 10 хвилин", q -> { PatsanMod.loan(q); bank(q); }),
-            new Btn(15, Items.EMERALD, "Погасити борг", "Уся сума одразу", q -> { PatsanMod.repay(q); bank(q); })));
-    }
+    static void bank(ServerPlayer p) { Extra.bank(p); }
 
     static void casino(ServerPlayer p) {
         open(p, "Казино (ігрові гроші)", List.of(new Btn(13, Items.EMERALD, "Крутити", "Ставка 50", q -> {
@@ -89,8 +91,9 @@ final class Menus {
     }
 
     static final Item[] LOOT = {Items.DIAMOND, Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.GOLD_NUGGET,
-        Items.IRON_INGOT, Items.QUARTZ, Items.REDSTONE, Items.GLASS_BOTTLE, Items.STRING, Items.BRICK};
-    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4};
+        Items.IRON_INGOT, Items.QUARTZ, Items.REDSTONE, Items.GLASS_BOTTLE, Items.STRING, Items.BRICK,
+        PatsanMod.IPHONE, PatsanMod.KEYS, PatsanMod.WALLET, PatsanMod.CHAIN, PatsanMod.PLAYER_K7};
+    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4, 250, 15, 80, 220, 100};
 
     static void pawn(ServerPlayer p) {
         List<Btn> list = new java.util.ArrayList<>();
@@ -101,13 +104,21 @@ final class Menus {
         }
         list.add(new Btn(18, PatsanMod.WIRE, "Мідний дріт", "Продати 1 шт. Ціна: 25", q -> { PatsanMod.sell(q, PatsanMod.WIRE, 25); pawn(q); }));
         list.add(new Btn(19, PatsanMod.MASK, "Протигаз", "Продати 1 шт. Ціна: 150", q -> { PatsanMod.sell(q, PatsanMod.MASK, 150); pawn(q); }));
+        Item[] masks = {PatsanMod.MASK_GP, PatsanMod.MASK_PMK, PatsanMod.MASK_RARE};
+        String[] names = {"Протигаз ГП-5", "Протигаз ПМК", "Рідкісний протигаз"};
+        int[] cost = {200, 350, 900};
+        for (int i = 0; i < 3; i++) {
+            int n = i;
+            list.add(new Btn(20 + i, masks[i], names[i], "Продати 1 шт. Ціна: " + cost[i],
+                q -> { PatsanMod.sell(q, masks[n], cost[n]); pawn(q); }));
+        }
         open(p, "Ломбард", list);
     }
 
     static void shop(ServerPlayer p) {
         open(p, "Магазин спорядження", List.of(
             new Btn(11, PatsanMod.CROWBAR, "Лом", "Відчиняє залізні двері. Ціна: 300", q -> { if (pay(q, 300)) PatsanMod.give(q, new ItemStack(PatsanMod.CROWBAR)); shop(q); }),
-            new Btn(13, Items.WOODEN_SWORD, "Бита", "Для самооборони. Ціна: 150", q -> { if (pay(q, 150)) PatsanMod.give(q, new ItemStack(Items.WOODEN_SWORD)); shop(q); }),
+            new Btn(13, PatsanMod.BAT, "Бита", "Для бійки. Ціна: 150", q -> { if (pay(q, 150)) PatsanMod.give(q, new ItemStack(PatsanMod.BAT)); shop(q); }),
             new Btn(15, Items.LEATHER_CHESTPLATE, "Куртка", "Захист. Ціна: 200", q -> { if (pay(q, 200)) PatsanMod.give(q, new ItemStack(Items.LEATHER_CHESTPLATE)); shop(q); })));
     }
 

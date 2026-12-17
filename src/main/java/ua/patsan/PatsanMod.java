@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DoorBlock;
 
 public class PatsanMod implements ModInitializer {
-    static Item PHONE, CROWBAR, WIRE, MASK;
+    static Item PHONE, CROWBAR, WIRE, MASK, MASK_GP, MASK_PMK, MASK_RARE, BAT, IPHONE, KEYS, WALLET, CHAIN, PLAYER_K7;
     static AttachmentType<Integer> MONEY, DEBT;
     static AttachmentType<Long> DUE;
 
@@ -33,12 +33,28 @@ public class PatsanMod implements ModInitializer {
         return Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(stack)));
     }
 
+    static Item mask(String name) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new Item(new Item.Properties().setId(key).stacksTo(1)
+            .equippable(net.minecraft.world.entity.EquipmentSlot.HEAD)));
+    }
+
     @Override
     public void onInitialize() {
         PHONE = item("phone", 1);
         CROWBAR = item("crowbar", 1);
         WIRE = item("copper_wire", 64);
-        MASK = item("gas_mask", 1);
+        MASK = mask("gas_mask");
+        MASK_GP = mask("gas_mask_gp5");
+        MASK_PMK = mask("gas_mask_pmk");
+        MASK_RARE = mask("gas_mask_rare");
+        BAT = item("bat", 1);
+        IPHONE = item("iphone", 16);
+        KEYS = item("keys", 16);
+        WALLET = item("wallet", 16);
+        CHAIN = item("gold_chain", 16);
+        PLAYER_K7 = item("cassette_player", 16);
+        Extra.init();
         MONEY = AttachmentRegistry.create(id("money"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 200)
             .syncWith(net.minecraft.network.codec.ByteBufCodecs.VAR_INT, net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate.targetOnly()));
         DEBT = AttachmentRegistry.create(id("debt"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));

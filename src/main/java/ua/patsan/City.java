@@ -241,5 +241,7 @@ final class City {
         c.clearContent();
         for (int i = 0; i < loot.length; i++) c.setItem(i, loot[i]);
         c.setChanged();
+        var state = w.getBlockState(pos);
+        w.sendBlockUpdated(pos, state, state, 3);
     }
 }

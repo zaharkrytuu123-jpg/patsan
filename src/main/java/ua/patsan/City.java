@@ -45,6 +45,7 @@ final class City {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             ServerPlayer p = handler.getPlayer();
+            p.getAttachedOrCreate(PatsanMod.MONEY);
             if (!p.getInventory().hasAnyMatching(s -> s.is(PatsanMod.PHONE))) PatsanMod.give(p, new ItemStack(PatsanMod.PHONE));
             if (server.overworld().getAttached(ORIGIN) == null && p.level() == server.overworld()) {
                 build(p);
@@ -133,7 +134,7 @@ final class City {
         PatsanMod.say(p, "Міліція! 120 секунд у «Шаурмісті».");
     }
 
-    static void set(ServerLevel w, BlockPos o, int x, int y, int z, Block b) { w.setBlock(o.offset(x, y, z), b.defaultBlockState(), 2); }
+    static void set(ServerLevel w, BlockPos o, int x, int y, int z, Block b) { w.setBlock(o.offset(x, y, z), b.defaultBlockState(), 18); }
 
     static void box(ServerLevel w, BlockPos o, int x1, int y1, int z1, int x2, int y2, int z2, Block b) {
         for (int x = x1; x <= x2; x++) for (int y = y1; y <= y2; y++) for (int z = z1; z <= z2; z++) set(w, o, x, y, z, b);
@@ -176,11 +177,6 @@ final class City {
         box(w, o, 21, 0, 21, 42, 0, 42, Blocks.STONE_BRICKS);
         box(w, o, 29, 1, 29, 34, 1, 34, Blocks.STONE_BRICKS);
         box(w, o, 30, 1, 30, 33, 1, 33, Blocks.WATER);
-        for (int[] t : new int[][]{{23, 23}, {40, 23}, {23, 40}, {40, 40}}) {
-            box(w, o, t[0] - 1, 4, t[1] - 1, t[0] + 1, 5, t[1] + 1, Blocks.OAK_LEAVES);
-            box(w, o, t[0], 1, t[1], t[0], 4, t[1], Blocks.OAK_LOG);
-        }
-
         for (int n = 0; n < 3; n++) {
             int[] h = Big.HOUSES[n];
             for (int i = 0; i < Apt.W; i++)
@@ -225,6 +221,10 @@ final class City {
         npc(w, o.offset(36, 1, 32), "Баба Галя", "patsan_babka", "babka");
         for (int i = 0; i < 3; i++) npc(w, o.offset(24 + i * 2, 1, 40), "Гопнік", "patsan_gopnik", "gopnik");
         npc(w, o.offset(34, 1, 40), "Перехожий", "patsan_walker", "walker");
+        for (int i = 0; i < 6; i++) {
+            npc(w, o.offset(5 + i * 10, 1, 32), "Перехожий", "patsan_walker", "walker");
+            npc(w, o.offset(8 + i * 9, 1, 38), "Гопнік", "patsan_gopnik", "gopnik");
+        }
 
         w.setAttached(ORIGIN, o.asLong());
         refill(w, o);

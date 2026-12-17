@@ -37,8 +37,8 @@ final class Apt {
         int ly = y % 4;
         if (floors == 9 && x == 28 && z == 13 && y == 0) return ladder();
         // сходи
-        if ((x == 27 || x == 28) && z >= 6 && z <= 9) {
-            int i = z - 5;
+        if ((x == 27 || x == 28) && z >= 2 && z <= 5) {
+            int i = z - 1;
             if (y >= i && y <= top && (y - i) % 4 == 0)
                 return of(Blocks.STONE_BRICK_STAIRS).setValue(StairBlock.FACING, Direction.SOUTH);
             if (ly == 0 && y > 0 && i <= 3) return of(Blocks.AIR);
@@ -92,6 +92,7 @@ final class Apt {
         }
         if (lx == width - 1 && lz <= (r >> 5 & 1) + 1 && ly <= (r >> 7 & 1) + 1) return of(big[(int) ((r >> 9) % 5)]);
         if (ly != 1) return of(Blocks.AIR);
+        if (lz == 4 && lx == width - 1) return of(Blocks.BARREL);
         if (lz == 4 && lx <= 1) return of(kitchen[(int) ((r >> (12 + lx * 2)) % 4)]);
         if (lz == 0 && lx == 2 + (r >> 17 & 1)) return of(plants[(int) ((r >> 19) % 4)]);
         if (lx == width - 3 && lz == 3) return of(Blocks.OAK_FENCE);
@@ -113,5 +114,18 @@ final class Apt {
     static void loot(ServerLevel w, BlockPos base, long seed) {
         City.fill(w, base.offset(13, floors(seed) * 4 + 1, 7), new ItemStack(PatsanMod.WIRE, 4));
         if (floors(seed) == 9) City.fill(w, base.offset(8, -5, 4), new ItemStack(PatsanMod.MASK), new ItemStack(PatsanMod.WIRE, 6));
+        for (int f = 0; f < floors(seed); f++)
+            for (int col = 0; col < 3; col++)
+                for (int z : new int[]{5, 9}) {
+                    int x0 = col == 0 ? 1 : col == 1 ? 9 : 18, width = col == 1 ? 8 : 7;
+                    int y = f * 4 + 1;
+                    boolean mirrored = (flat(seed, x0, y, z) >> 3 & 1) == 1;
+                    City.fill(w, base.offset(mirrored ? x0 : x0 + width - 1, y, z), random(w), random(w));
+                }
+    }
+
+    static ItemStack random(ServerLevel w) {
+        int roll = w.random.nextInt(100), i = roll < 2 ? 0 : roll < 5 ? 1 : roll < 10 ? 2 : 3 + w.random.nextInt(Menus.LOOT.length - 3);
+        return new ItemStack(Menus.LOOT[i]);
     }
 }

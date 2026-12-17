@@ -88,11 +88,20 @@ final class Menus {
         open(p, "Маркет", list);
     }
 
+    static final Item[] LOOT = {Items.DIAMOND, Items.GOLD_INGOT, Items.EMERALD, Items.AMETHYST_SHARD, Items.GOLD_NUGGET,
+        Items.IRON_INGOT, Items.QUARTZ, Items.REDSTONE, Items.GLASS_BOTTLE, Items.STRING, Items.BRICK};
+    static final int[] PRICES = {300, 200, 120, 60, 40, 35, 25, 15, 8, 5, 4};
+
     static void pawn(ServerPlayer p) {
-        open(p, "Ломбард", List.of(
-            new Btn(11, PatsanMod.WIRE, "Продати мідний дріт", "Дріт з дахів. Ціна: 25", q -> { PatsanMod.sell(q, PatsanMod.WIRE, 25); pawn(q); }),
-            new Btn(13, PatsanMod.MASK, "Продати протигаз", "Зі сховища. Ціна: 150", q -> { PatsanMod.sell(q, PatsanMod.MASK, 150); pawn(q); }),
-            new Btn(15, Items.GOLD_NUGGET, "Продати самородок", "Зі складу. Ціна: 40", q -> { PatsanMod.sell(q, Items.GOLD_NUGGET, 40); pawn(q); })));
+        List<Btn> list = new java.util.ArrayList<>();
+        for (int i = 0; i < LOOT.length; i++) {
+            Item item = LOOT[i]; int price = PRICES[i];
+            list.add(new Btn(i, item, item.getName(new ItemStack(item)).getString(), "Продати 1 шт. Ціна: " + price,
+                q -> { PatsanMod.sell(q, item, price); pawn(q); }));
+        }
+        list.add(new Btn(18, PatsanMod.WIRE, "Мідний дріт", "Продати 1 шт. Ціна: 25", q -> { PatsanMod.sell(q, PatsanMod.WIRE, 25); pawn(q); }));
+        list.add(new Btn(19, PatsanMod.MASK, "Протигаз", "Продати 1 шт. Ціна: 150", q -> { PatsanMod.sell(q, PatsanMod.MASK, 150); pawn(q); }));
+        open(p, "Ломбард", list);
     }
 
     static void shop(ServerPlayer p) {

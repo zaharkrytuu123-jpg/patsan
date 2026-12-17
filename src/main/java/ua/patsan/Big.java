@@ -76,8 +76,11 @@ final class Big {
         for (int n = 0; n < 4; n++)
             if (u == HOUSES[n][0] + 13 && v == HOUSES[n][1] + 7)
                 Apt.loot(w, new BlockPos(x - 13, o.getY(), z - 7), seed(rx, rz, n));
-        if (u == 24 && v == 27) City.npc(w, new BlockPos(x, o.getY() + 1, z), "Перехожий", "patsan_walker", "walker");
-        if (u == 40 && v == 36 && (Math.floorDiv(rx, 64) & 1) == 0) City.npc(w, new BlockPos(x, o.getY() + 1, z), "Гопнік", "patsan_gopnik", "gopnik");
+        int[][] people = {{24, 27}, {12, 36}, {50, 27}, {31, 50}, {32, 14}, {40, 36}, {10, 27}, {56, 36}};
+        for (int n = 0; n < people.length; n++)
+            if (u == people[n][0] && v == people[n][1])
+                City.npc(w, new BlockPos(x, o.getY() + 1, z), n < 5 ? "Перехожий" : "Гопнік",
+                    n < 5 ? "patsan_walker" : "patsan_gopnik", n < 5 ? "walker" : "gopnik");
     }
 
     static void refill(ServerLevel w, BlockPos o) {

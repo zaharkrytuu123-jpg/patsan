@@ -39,11 +39,13 @@ public class PatsanMod implements ModInitializer {
         CROWBAR = item("crowbar", 1);
         WIRE = item("copper_wire", 64);
         MASK = item("gas_mask", 1);
-        MONEY = AttachmentRegistry.create(id("money"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 200));
+        MONEY = AttachmentRegistry.create(id("money"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 200)
+            .syncWith(net.minecraft.network.codec.ByteBufCodecs.VAR_INT, net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate.targetOnly()));
         DEBT = AttachmentRegistry.create(id("debt"), b -> b.persistent(Codec.INT).copyOnDeath().initializer(() -> 0));
         DUE = AttachmentRegistry.create(id("due"), b -> b.persistent(Codec.LONG).copyOnDeath().initializer(() -> 0L));
 
         City.init();
+        Life.init();
 
         UseItemCallback.EVENT.register((player, level, hand) -> {
             if (!player.getItemInHand(hand).is(PHONE)) return InteractionResult.PASS;

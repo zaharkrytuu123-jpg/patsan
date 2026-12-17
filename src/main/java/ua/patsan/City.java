@@ -68,6 +68,9 @@ final class City {
             else if (tags.contains("patsan_pawn")) Menus.pawn(p);
             else if (tags.contains("patsan_shop")) Menus.shop(p);
             else if (tags.contains("patsan_race")) Menus.race(p);
+            else if (tags.contains("patsan_gopnik")) {
+                if (Menus.pay(p, 20)) PatsanMod.say(p, "Гопнік: Дякую за внесок на район.");
+            } else if (tags.contains("patsan_walker")) PatsanMod.say(p, "Перехожий: Не затримуй, на зміну спізнююсь.");
             else {
                 String[] lines = {"Шапку вдягни, бандит!", "У мої часи дроти з дахів не тягали.", "Їв сьогодні? Бачу, що ні.", "Я все бачу з вікна!"};
                 PatsanMod.say(p, "Бабуся: " + lines[p.getRandom().nextInt(lines.length)]);
@@ -141,31 +144,18 @@ final class City {
         w.setBlock(pos, s, 2);
     }
 
-    static void house(ServerLevel w, BlockPos o, int x, int z) {
-        box(w, o, x, 1, z, x + 13, 16, z + 8, Blocks.LIGHT_GRAY_CONCRETE);
-        for (int floor = 0; floor < 4; floor++) {
-            int y = floor * 4 + 1;
-            box(w, o, x + 1, y, z + 1, x + 12, y + 2, z + 7, Blocks.AIR);
-            for (int i = 2; i <= 11; i += 3) {
-                box(w, o, x + i, y + 1, z, x + i + 1, y + 1, z, Blocks.GLASS);
-                box(w, o, x + i, y + 1, z + 8, x + i + 1, y + 1, z + 8, Blocks.GLASS);
-            }
-            set(w, o, x + 7, y + 2, z + 4, Blocks.SEA_LANTERN);
-        }
-        box(w, o, x + 6, 1, z + 8, x + 7, 2, z + 8, Blocks.AIR);
-        for (int y = 1; y <= 16; y++) ladder(w, o.offset(x + 1, y, z + 1));
-        set(w, o, x + 7, 17, z + 4, Blocks.BARREL);
+    static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin) {
+        var server = w.getServer();
+        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:1b,Invulnerable:1b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
+            pos.getX(), pos.getY(), pos.getZ(), skin, tag, name);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(w).withSuppressedOutput(), cmd);
     }
 
-    static void npc(ServerLevel w, BlockPos pos, String name, String tag) {
-        var v = EntityType.VILLAGER.spawn(w, pos, EntitySpawnReason.EVENT);
-        if (v == null) return;
-        v.setNoAi(true);
-        v.setInvulnerable(true);
-        v.setPersistenceRequired();
-        v.setCustomName(Component.literal(name));
-        v.setCustomNameVisible(true);
-        v.addTag(tag);
+    static void booth(ServerLevel w, BlockPos o, int x, int z, Block wall, int front) {
+        box(w, o, x - 2, 1, z - 2, x + 2, 4, z + 2, wall);
+        box(w, o, x - 1, 1, z - 1, x + 1, 3, z + 1, Blocks.AIR);
+        box(w, o, x - 1, 1, z + 2 * front, x + 1, 3, z + 2 * front, Blocks.AIR);
+        set(w, o, x, 4, z, Blocks.SEA_LANTERN);
     }
 
     static void build(ServerPlayer p) {
@@ -177,7 +167,7 @@ final class City {
 
         box(w, o, 0, -2, 0, 63, -1, 63, Blocks.STONE);
         box(w, o, 0, 0, 0, 63, 0, 63, Blocks.GRASS_BLOCK);
-        box(w, o, 0, 1, 0, 63, 22, 63, Blocks.AIR);
+        box(w, o, 0, 1, 0, 63, 42, 63, Blocks.AIR);
         box(w, o, 30, 0, 0, 33, 0, 63, Blocks.GRAY_CONCRETE);
         box(w, o, 0, 0, 30, 63, 0, 33, Blocks.GRAY_CONCRETE);
         box(w, o, 0, 0, 0, 63, 0, 2, Blocks.GRAY_CONCRETE);
@@ -191,9 +181,19 @@ final class City {
             box(w, o, t[0], 1, t[1], t[0], 4, t[1], Blocks.OAK_LOG);
         }
 
-        house(w, o, 4, 6);
-        house(w, o, 46, 6);
-        house(w, o, 4, 46);
+        for (int n = 0; n < 3; n++) {
+            int[] h = Big.HOUSES[n];
+            for (int i = 0; i < Apt.W; i++)
+                for (int k = 0; k < Apt.D; k++)
+                    for (int y = -6; y <= 37; y++) {
+                        var s = Apt.block(i, y, k, n);
+                        if (s != null) w.setBlock(o.offset(h[0] + i, y, h[1] + k), s, 18);
+                    }
+        }
+        booth(w, o, 26, 27, Blocks.YELLOW_TERRACOTTA, 1);
+        booth(w, o, 37, 27, Blocks.BROWN_TERRACOTTA, 1);
+        booth(w, o, 26, 36, Blocks.GREEN_TERRACOTTA, -1);
+        booth(w, o, 37, 36, Blocks.RED_TERRACOTTA, -1);
 
         // Склад із замкненими дверима (пограбування)
         box(w, o, 46, 1, 46, 54, 5, 54, Blocks.BRICKS);
@@ -217,28 +217,21 @@ final class City {
         set(w, o, 25, -2, 27, Blocks.SEA_LANTERN);
         set(w, o, 27, -6, 29, Blocks.BARREL);
 
-        npc(w, o.offset(26, 1, 27), "Банк", "patsan_bank");
-        npc(w, o.offset(37, 1, 27), "Ломбард", "patsan_pawn");
-        npc(w, o.offset(26, 1, 36), "Магазин", "patsan_shop");
-        npc(w, o.offset(37, 1, 36), "Перегони", "patsan_race");
-        npc(w, o.offset(27, 1, 32), "Баба Зіна", "patsan_babka");
-        npc(w, o.offset(36, 1, 32), "Баба Галя", "patsan_babka");
-
-        for (int i = 0; i < 3; i++) {
-            var mob = EntityType.VINDICATOR.spawn(w, o.offset(22 + i * 2, 1, 56), EntitySpawnReason.EVENT);
-            if (mob == null) continue;
-            mob.setCustomName(Component.literal("Чужий район"));
-            mob.setPersistenceRequired();
-        }
+        npc(w, o.offset(26, 1, 27), "Банк", "patsan_bank", "bank");
+        npc(w, o.offset(37, 1, 27), "Ломбард", "patsan_pawn", "pawn");
+        npc(w, o.offset(26, 1, 36), "Магазин", "patsan_shop", "shop");
+        npc(w, o.offset(37, 1, 36), "Перегони", "patsan_race", "race");
+        npc(w, o.offset(27, 1, 32), "Баба Зіна", "patsan_babka", "babka");
+        npc(w, o.offset(36, 1, 32), "Баба Галя", "patsan_babka", "babka");
+        for (int i = 0; i < 3; i++) npc(w, o.offset(24 + i * 2, 1, 40), "Гопнік", "patsan_gopnik", "gopnik");
+        npc(w, o.offset(34, 1, 40), "Перехожий", "patsan_walker", "walker");
 
         w.setAttached(ORIGIN, o.asLong());
         refill(w, o);
     }
 
     static void refill(ServerLevel w, BlockPos o) {
-        fill(w, o.offset(11, 17, 10), new ItemStack(PatsanMod.WIRE, 4));
-        fill(w, o.offset(53, 17, 10), new ItemStack(PatsanMod.WIRE, 4));
-        fill(w, o.offset(11, 17, 50), new ItemStack(PatsanMod.WIRE, 4));
+        for (int n = 0; n < 3; n++) Apt.loot(w, o.offset(Big.HOUSES[n][0], 0, Big.HOUSES[n][1]), n);
         fill(w, o.offset(27, -6, 29), new ItemStack(PatsanMod.MASK), new ItemStack(PatsanMod.WIRE, 6));
         fill(w, o.offset(50, 1, 52), new ItemStack(Items.GOLD_NUGGET, 8));
     }

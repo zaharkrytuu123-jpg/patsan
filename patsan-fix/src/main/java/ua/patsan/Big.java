@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.LadderBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Місто 3000x3000: чанки добудовуються навколо гравців, по одному за тик. */
+/** Город 3000x3000: чанки достраиваются вокруг игроков, по одному за тик. */
 final class Big {
     static final int HALF = 1500, RADIUS = 8;
     static final int[][] HOUSES = {{0, 4}, {34, 4}, {0, 45}, {34, 45}};
@@ -79,7 +79,7 @@ final class Big {
         int[][] people = {{24, 27}, {12, 36}, {50, 27}, {31, 50}, {32, 14}, {40, 36}, {10, 27}, {56, 36}};
         for (int n = 0; n < people.length; n++)
             if (u == people[n][0] && v == people[n][1])
-                City.npc(w, new BlockPos(x, o.getY() + 1, z), n < 5 ? "Перехожий" : "Гопнік",
+                City.npc(w, new BlockPos(x, o.getY() + 1, z), n < 5 ? "Прохожий" : "Гопник",
                     n < 5 ? "patsan_walker" : "patsan_gopnik", n < 5 ? "walker" : "gopnik");
     }
 

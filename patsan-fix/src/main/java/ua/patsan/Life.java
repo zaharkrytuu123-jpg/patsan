@@ -1,6 +1,9 @@
 package ua.patsan;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
+import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -10,7 +13,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 
-/** Ходьба перехожих, гопніків і бабусь; прибирання насіння та саджанців. */
+/** Ходьба прохожих, гопников и бабушек; уборка семян и саженцев. */
 final class Life {
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -29,8 +32,38 @@ final class Life {
                     })) item.discard();
                 }
             }
-            for (Entity e : walkers) walk(w, e);
+            for (Entity e : walkers) {
+                if (e.getTags().contains("patsan_gopnik") && fight(w, e)) continue;
+                walk(w, e);
+            }
         });
+    }
+
+    static final java.util.Set<UUID> ANGRY = new HashSet<>();
+    static final Map<UUID, Long> NEXT_HIT = new HashMap<>();
+
+    /** Гопник замечает игрока на 6 блоках, гонится и бьёт раз в секунду. Возвращает true, если дерётся. */
+    static boolean fight(ServerLevel w, Entity e) {
+        ServerPlayer target = null;
+        double best = Double.MAX_VALUE;
+        for (ServerPlayer p : w.players()) {
+            if (p.isCreative() || p.isSpectator() || p.isDeadOrDying() || p.getAttachedOrCreate(City.JAIL) > 0) continue;
+            double d = e.distanceToSqr(p);
+            if (d < best) { best = d; target = p; }
+        }
+        UUID id = e.getUUID();
+        if (target == null || best > (ANGRY.contains(id) ? 196 : 36)) { ANGRY.remove(id); return false; }
+        if (ANGRY.add(id)) PatsanMod.say(target, "Гопник: Эй, ты! Иди сюда!");
+        Extra.chase(w, e, target, 0.17);
+        long now = w.getGameTime();
+        if (best < 3.5 && now >= NEXT_HIT.getOrDefault(id, 0L)) {
+            NEXT_HIT.put(id, now + 20);
+            if (e instanceof net.minecraft.world.entity.LivingEntity le) {
+                le.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                target.hurtServer(w, w.damageSources().mobAttack(le), 2.0f);
+            } else target.hurtServer(w, w.damageSources().generic(), 2.0f);
+        }
+        return true;
     }
 
     static void walk(ServerLevel w, Entity e) {

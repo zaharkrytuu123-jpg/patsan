@@ -46,6 +46,7 @@ final class City {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> server.execute(() -> {
             ServerPlayer p = handler.getPlayer();
             p.getAttachedOrCreate(PatsanMod.MONEY);
+            Quests.welcome(p);
             if (!p.getInventory().hasAnyMatching(s -> s.is(PatsanMod.PHONE))) PatsanMod.give(p, new ItemStack(PatsanMod.PHONE));
             if (server.overworld().getAttached(ORIGIN) == null && p.level() == server.overworld()) {
                 build(p);
@@ -65,16 +66,20 @@ final class City {
             var tags = entity.getTags();
             if (tags.stream().noneMatch(t -> t.startsWith("patsan_"))) return InteractionResult.PASS;
             if (hand != InteractionHand.MAIN_HAND) return InteractionResult.SUCCESS;
+            Quests.meet(p, entity);
+            if (tags.contains("patsan_babka")) Quests.event(p, "talk:babka");
             if (tags.contains("patsan_bank")) Menus.bank(p);
             else if (tags.contains("patsan_pawn")) Menus.pawn(p);
             else if (tags.contains("patsan_shop")) Menus.shop(p);
+            else if (tags.contains("patsan_clothes")) Menus.clothes(p);
+            else if (tags.contains("patsan_pharmacy")) Menus.pharmacy(p);
             else if (tags.contains("patsan_race")) Menus.race(p);
             else if (tags.contains("patsan_gopnik")) {
-                if (Menus.pay(p, 20)) PatsanMod.say(p, "Гопнік: Дякую за внесок на район.");
-            } else if (tags.contains("patsan_walker")) PatsanMod.say(p, "Перехожий: Не затримуй, на зміну спізнююсь.");
+                if (Menus.pay(p, 20)) PatsanMod.say(p, "Гопник: Спасибо за взнос на район.");
+            } else if (tags.contains("patsan_walker")) PatsanMod.say(p, "Прохожий: Не задерживай, на смену опаздываю.");
             else {
-                String[] lines = {"Шапку вдягни, бандит!", "У мої часи дроти з дахів не тягали.", "Їв сьогодні? Бачу, що ні.", "Я все бачу з вікна!"};
-                PatsanMod.say(p, "Бабуся: " + lines[p.getRandom().nextInt(lines.length)]);
+                String[] lines = {"Шапку надень, бандит!", "В моё время провода с крыш не таскали.", "Ел сегодня? Вижу, что нет.", "Я всё вижу из окна!"};
+                PatsanMod.say(p, "Бабушка: " + lines[p.getRandom().nextInt(lines.length)]);
             }
             return InteractionResult.SUCCESS;
         });
@@ -88,22 +93,10 @@ final class City {
             if (now % 12000 == 0) { refill(w, o); Big.refill(w, o); }
             for (ServerPlayer p : server.getPlayerList().getPlayers()) {
                 if (p.level() != w) continue;
-                // Гопники можуть кинутися на гравця; охоронець живе 8 секунд, щоб не спамити мобами.
-                if (now % 100 == 0 && p.getAttachedOrCreate(JAIL) == 0) {
-                    boolean nearbyGopnik = !w.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
-                        p.getBoundingBox().inflate(9), e -> e.getTags().contains("patsan_gopnik")).isEmpty();
-                    String thugTag = "thug_guard_" + p.getUUID();
-                    boolean guardExists = !w.getEntitiesOfClass(net.minecraft.world.entity.Entity.class,
-                        p.getBoundingBox().inflate(18), e -> e.getTags().contains(thugTag)).isEmpty();
-                    if (nearbyGopnik && !guardExists) {
-                        var thug = EntityType.VINDICATOR.spawn(w, p.blockPosition().offset(2, 0, 2), EntitySpawnReason.EVENT);
-                        if (thug != null) { thug.setCustomName(Component.literal("Гопнік")); thug.addTag(thugTag); thug.setTarget(p); }
-                    }
-                }
                 long until = p.getAttachedOrCreate(JAIL);
                 if (until > 0) {
                     BlockPos cell = o.offset(58, 1, 22);
-                    if (now >= until) { p.setAttached(JAIL, 0L); toPlaza(p); PatsanMod.say(p, "Тебе випустили."); }
+                    if (now >= until) { p.setAttached(JAIL, 0L); toPlaza(p); PatsanMod.say(p, "Тебя выпустили."); }
                     else if (p.blockPosition().distSqr(cell) > 9) tp(p, cell);
                 }
                 Long start = RACES.get(p.getUUID());
@@ -113,8 +106,8 @@ final class City {
                         RACES.remove(p.getUUID());
                         int best = p.getAttachedOrCreate(BEST);
                         if (best == 0 || ticks < best) p.setAttached(BEST, ticks);
-                        if (ticks <= 220) PatsanMod.money(p, 200);
-                        PatsanMod.say(p, String.format("Фініш: %.1f с. %s", ticks / 20.0, ticks <= 220 ? "Перемога, +200!" : "Запізно."));
+                        if (ticks <= 220) { PatsanMod.money(p, 200); Quests.event(p, "race"); }
+                        PatsanMod.say(p, String.format("Финиш: %.1f с. %s", ticks / 20.0, ticks <= 220 ? "Победа, +200!" : "Опоздал."));
                     } else if (ticks > 600) RACES.remove(p.getUUID());
                 }
             }
@@ -128,7 +121,7 @@ final class City {
         Long packed = w.getAttached(ORIGIN);
         if (packed == null || p.getAttachedOrCreate(JAIL) > 0) return;
         RACES.remove(p.getUUID());
-        tp(p, BlockPos.of(packed).offset(31, 1, 39));
+        tp(p, BlockPos.of(packed).offset(31, 1, 28));
     }
 
     static void startRace(ServerPlayer p) {
@@ -136,14 +129,14 @@ final class City {
         if (packed == null || p.getAttachedOrCreate(JAIL) > 0) return;
         tp(p, BlockPos.of(packed).offset(2, 1, 1));
         RACES.put(p.getUUID(), p.level().getGameTime());
-        PatsanMod.say(p, "Старт! Біжи на схід до золотого блоку.");
+        PatsanMod.say(p, "Старт! Беги на восток к золотому блоку.");
     }
 
     static void arrest(ServerPlayer p) {
         if (p.level().getAttached(ORIGIN) == null) return;
         RACES.remove(p.getUUID());
         p.setAttached(JAIL, p.level().getGameTime() + 2400);
-        PatsanMod.say(p, "Міліція! 120 секунд у «Шаурмісті».");
+        PatsanMod.say(p, "Милиция! 120 секунд в «Шаурмисте».");
     }
 
     static void set(ServerLevel w, BlockPos o, int x, int y, int z, Block b) { w.setBlock(o.offset(x, y, z), b.defaultBlockState(), 18); }
@@ -157,11 +150,43 @@ final class City {
         w.setBlock(pos, s, 2);
     }
 
-    static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin) {
+    static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin) { npc(w, pos, name, tag, skin, 0); }
+
+    static void npc(ServerLevel w, BlockPos pos, String name, String tag, String skin, int yaw) {
         var server = w.getServer();
-        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:1b,Invulnerable:1b,hide_description:1b,Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
-            pos.getX(), pos.getY(), pos.getZ(), skin, tag, name);
+        String cmd = String.format("summon minecraft:mannequin %d %d %d {profile:{texture:\"patsan:entity/%s\"},immovable:1b,Invulnerable:1b,hide_description:1b,Rotation:[%df,0f],Tags:[\"%s\"],CustomName:\"%s\",CustomNameVisible:1b}",
+            pos.getX(), pos.getY(), pos.getZ(), skin, yaw, tag, name);
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(w).withSuppressedOutput(), cmd);
+    }
+
+    /** Большая вывеска (text_display) на фасаде. */
+    static void sign(ServerLevel w, double x, double y, double z, int yaw, String text, String color) {
+        var server = w.getServer();
+        String cmd = String.format(java.util.Locale.ROOT,
+            "summon minecraft:text_display %.2f %.2f %.2f {text:{text:\"%s\",color:\"%s\",bold:true},billboard:\"fixed\",background:0,shadow:true,Rotation:[%df,0f],"
+            + "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[4f,4f,4f]},Tags:[\"patsan_sign\"]}",
+            x, y, z, text, color, yaw);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(w).withSuppressedOutput(), cmd);
+    }
+
+    /** Магазин 7x6: стены, крыша, пол, трёхширинный проход, окна, полки, вывеска. front>0: вход с юга (z2), front<0: вход с севера (z1). */
+    static void shopBuilding(ServerLevel w, BlockPos o, int x1, int z1, int front, Block wall, Block band, Block floor, String name, String color) {
+        int x2 = x1 + 6, z2 = z1 + 5, cx = x1 + 3;
+        int fz = front > 0 ? z2 : z1;
+        int shelfZ = front > 0 ? z1 + 1 : z2 - 1;
+        box(w, o, x1, 1, z1, x2, 4, z2, wall);
+        box(w, o, x1 + 1, 1, z1 + 1, x2 - 1, 4, z2 - 1, Blocks.AIR);
+        box(w, o, x1, 5, z1, x2, 5, z2, Blocks.SMOOTH_STONE);
+        box(w, o, x1 + 1, 0, z1 + 1, x2 - 1, 0, z2 - 1, floor);
+        box(w, o, cx - 1, 1, fz, cx + 1, 2, fz, Blocks.AIR);
+        box(w, o, x1, 3, fz, x2, 4, fz, band);
+        box(w, o, x1 + 1, 1, fz, x1 + 1, 2, fz, Blocks.GLASS);
+        box(w, o, x2 - 1, 1, fz, x2 - 1, 2, fz, Blocks.GLASS);
+        box(w, o, x1 + 1, 1, shelfZ, x2 - 1, 2, shelfZ, Blocks.BOOKSHELF);
+        box(w, o, cx, 1, front > 0 ? z1 + 3 : z1 + 1, cx, 1, front > 0 ? z2 - 1 : z1 + 3, Blocks.RED_CARPET);
+        set(w, o, cx - 2, 4, (z1 + z2) / 2, Blocks.SEA_LANTERN);
+        set(w, o, cx + 2, 4, (z1 + z2) / 2, Blocks.SEA_LANTERN);
+        sign(w, o.getX() + cx + 0.5, o.getY() + 4.0, o.getZ() + (front > 0 ? fz + 1.03 : fz - 0.03), front > 0 ? 0 : 180, name, color);
     }
 
     static void booth(ServerLevel w, BlockPos o, int x, int z, Block wall, int front) {
@@ -198,12 +223,24 @@ final class City {
                         if (s != null) w.setBlock(o.offset(h[0] + i, y, h[1] + k), s, 18);
                     }
         }
-        booth(w, o, 26, 27, Blocks.YELLOW_TERRACOTTA, 1);
-        booth(w, o, 37, 27, Blocks.BROWN_TERRACOTTA, 1);
-        booth(w, o, 26, 36, Blocks.GREEN_TERRACOTTA, -1);
-        booth(w, o, 37, 36, Blocks.RED_TERRACOTTA, -1);
+        // Тротуары вдоль дорог и фонари на площади
+        box(w, o, 29, 0, 19, 29, 0, 44, Blocks.STONE_BRICKS);
+        box(w, o, 34, 0, 19, 34, 0, 44, Blocks.STONE_BRICKS);
+        box(w, o, 0, 0, 29, 63, 0, 29, Blocks.STONE_BRICKS);
+        box(w, o, 0, 0, 34, 63, 0, 34, Blocks.STONE_BRICKS);
+        for (int[] l : new int[][]{{22, 28}, {41, 28}, {22, 35}, {41, 35}}) {
+            box(w, o, l[0], 1, l[1], l[0], 3, l[1], Blocks.OAK_FENCE);
+            set(w, o, l[0], 4, l[1], Blocks.LANTERN);
+        }
+        // Магазины на площади: северный ряд входом на юг, южный входом на север
+        shopBuilding(w, o, 22, 21, 1, Blocks.LIGHT_GRAY_CONCRETE, Blocks.BLUE_CONCRETE, Blocks.SPRUCE_PLANKS, "БАНК", "white");
+        shopBuilding(w, o, 29, 21, 1, Blocks.BRICKS, Blocks.PURPLE_CONCRETE, Blocks.SPRUCE_PLANKS, "ЛОМБАРД", "gold");
+        shopBuilding(w, o, 36, 21, 1, Blocks.WHITE_CONCRETE, Blocks.RED_CONCRETE, Blocks.SPRUCE_PLANKS, "МАГАЗИН", "white");
+        shopBuilding(w, o, 22, 37, -1, Blocks.ORANGE_TERRACOTTA, Blocks.BROWN_CONCRETE, Blocks.SPRUCE_PLANKS, "ОДЕЖДА", "white");
+        shopBuilding(w, o, 29, 37, -1, Blocks.WHITE_CONCRETE, Blocks.GREEN_CONCRETE, Blocks.SPRUCE_PLANKS, "АПТЕКА", "white");
+        shopBuilding(w, o, 36, 37, -1, Blocks.GRAY_CONCRETE, Blocks.YELLOW_CONCRETE, Blocks.SPRUCE_PLANKS, "ГОНКИ", "black");
 
-        // Склад із замкненими дверима (пограбування)
+        // Склад с запертой дверью (ограбление)
         box(w, o, 46, 1, 46, 54, 5, 54, Blocks.BRICKS);
         box(w, o, 47, 1, 47, 53, 4, 53, Blocks.AIR);
         BlockState door = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.SOUTH);
@@ -217,25 +254,27 @@ final class City {
         box(w, o, 57, 1, 21, 59, 3, 23, Blocks.AIR);
         set(w, o, 58, 4, 22, Blocks.SEA_LANTERN);
 
-        // Бомбосховище під площею
+        // Бомбоубежище под площадью
         box(w, o, 21, -7, 23, 29, -2, 31, Blocks.STONE_BRICKS);
         box(w, o, 22, -6, 24, 28, -3, 30, Blocks.AIR);
-        box(w, o, 24, -6, 24, 24, -1, 24, Blocks.STONE_BRICKS);
-        for (int y = -6; y <= 0; y++) ladder(w, o.offset(24, y, 25));
+        box(w, o, 24, -6, 27, 24, -1, 27, Blocks.STONE_BRICKS);
+        for (int y = -6; y <= 0; y++) ladder(w, o.offset(24, y, 28));
         set(w, o, 25, -2, 27, Blocks.SEA_LANTERN);
         set(w, o, 27, -6, 29, Blocks.BARREL);
 
-        npc(w, o.offset(26, 1, 27), "Банк", "patsan_bank", "bank");
-        npc(w, o.offset(37, 1, 27), "Ломбард", "patsan_pawn", "pawn");
-        npc(w, o.offset(26, 1, 36), "Магазин", "patsan_shop", "shop");
-        npc(w, o.offset(37, 1, 36), "Перегони", "patsan_race", "race");
-        npc(w, o.offset(27, 1, 32), "Баба Зіна", "patsan_babka", "babka");
+        npc(w, o.offset(25, 1, 24), "Банк", "patsan_bank", "bank");
+        npc(w, o.offset(32, 1, 24), "Ломбард", "patsan_pawn", "pawn");
+        npc(w, o.offset(39, 1, 24), "Магазин", "patsan_shop", "shop");
+        npc(w, o.offset(25, 1, 39), "Одежда", "patsan_clothes", "shop", 180);
+        npc(w, o.offset(32, 1, 39), "Аптека", "patsan_pharmacy", "babka", 180);
+        npc(w, o.offset(39, 1, 39), "Гонки", "patsan_race", "race", 180);
+        npc(w, o.offset(27, 1, 32), "Баба Зина", "patsan_babka", "babka");
         npc(w, o.offset(36, 1, 32), "Баба Галя", "patsan_babka", "babka");
-        for (int i = 0; i < 3; i++) npc(w, o.offset(24 + i * 2, 1, 40), "Гопнік", "patsan_gopnik", "gopnik");
-        npc(w, o.offset(34, 1, 40), "Перехожий", "patsan_walker", "walker");
+        for (int i = 0; i < 3; i++) npc(w, o.offset(24 + i * 2, 1, 35), "Гопник", "patsan_gopnik", "gopnik");
+        npc(w, o.offset(34, 1, 35), "Прохожий", "patsan_walker", "walker");
         for (int i = 0; i < 6; i++) {
-            npc(w, o.offset(5 + i * 10, 1, 32), "Перехожий", "patsan_walker", "walker");
-            npc(w, o.offset(8 + i * 9, 1, 38), "Гопнік", "patsan_gopnik", "gopnik");
+            npc(w, o.offset(5 + i * 10, 1, 32), "Прохожий", "patsan_walker", "walker");
+            npc(w, o.offset(8 + i * 9, 1, 35), "Гопник", "patsan_gopnik", "gopnik");
         }
 
         w.setAttached(ORIGIN, o.asLong());
@@ -249,7 +288,7 @@ final class City {
     }
 
     static void fill(ServerLevel w, BlockPos pos, ItemStack... loot) {
-        if (!(w.getBlockEntity(pos) instanceof Container c)) return;
+        if (!w.isLoaded(pos) || !(w.getBlockEntity(pos) instanceof Container c)) return;
         c.clearContent();
         for (int i = 0; i < loot.length; i++) c.setItem(i, loot[i]);
         c.setChanged();

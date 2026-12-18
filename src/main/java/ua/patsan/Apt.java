@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 
-/** Будинок 30x15: під'їзд зі сходами, 6 квартир на поверсі. 9-поверхівки мають бомбосховище. */
+/** Дом 30x15: подъезд с лестницей, 6 квартир на этаже. У 9-этажек есть бомбоубежище. */
 final class Apt {
     static final int W = 30, D = 15;
 
@@ -27,7 +27,7 @@ final class Apt {
         return of(b).setValue(DoorBlock.FACING, f).setValue(DoorBlock.HALF, upper ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER);
     }
 
-    /** null = блок не належить будинку. y=0 це рівень землі. */
+    /** null = блок не принадлежит дому. y=0 это уровень земли. */
     static BlockState block(int x, int y, int z, long seed) {
         if (x < 0 || x >= W || z < 0 || z >= D) return null;
         int floors = floors(seed), top = floors * 4;
@@ -83,7 +83,7 @@ final class Apt {
     static BlockState furniture(int x, int y, int z, long seed, int col) {
         long r = flat(seed, x, y, z);
         int x0 = col == 0 ? 1 : col == 1 ? 9 : 18, width = col == 2 ? 7 : col == 1 ? 8 : 7;
-        int lx = x - x0, lz = z < 7 ? z - 1 : 13 - z, ly = y % 4; // lz=0 біля вікна
+        int lx = x - x0, lz = z < 7 ? z - 1 : 13 - z, ly = y % 4; // lz=0 у окна
         if ((r >> 3 & 1) == 1) lx = width - 1 - lx;
         if (ly == 3) return of(lx == 3 && lz == 2 ? Blocks.SEA_LANTERN : Blocks.AIR);
         Block[] beds = {Blocks.RED_BED, Blocks.BLUE_BED, Blocks.GREEN_BED, Blocks.WHITE_BED, Blocks.BROWN_BED, Blocks.YELLOW_BED};

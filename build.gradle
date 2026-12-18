@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
-version = '0.8.2'
+version = '0.8.4'
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     mavenCentral()
@@ -17,6 +17,6 @@ java {
     toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
- tasks.withType(ProcessResources).configureEach {
+tasks.withType(ProcessResources).configureEach {
     filteringCharset = 'UTF-8'
 }

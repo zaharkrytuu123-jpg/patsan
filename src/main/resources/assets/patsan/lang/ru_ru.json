@@ -1,0 +1,19 @@
+{
+  "item.patsan.phone": "Телефон",
+  "item.patsan.crowbar": "Лом",
+  "item.patsan.copper_wire": "Медный провод",
+  "item.patsan.gas_mask": "Противогаз",
+  "item.patsan.gas_mask_gp5": "Противогаз ГП-5",
+  "item.patsan.gas_mask_pmk": "Противогаз ПМК",
+  "item.patsan.gas_mask_rare": "Редкий противогаз",
+  "item.patsan.bat": "Бита",
+  "item.patsan.iphone": "Айфон",
+  "item.patsan.keys": "Ключи",
+  "item.patsan.wallet": "Кошелёк",
+  "item.patsan.gold_chain": "Золотая цепь",
+  "item.patsan.cassette_player": "Кассетный плеер",
+  "item.patsan.lockpick": "Отмычка",
+  "key.patsan.phone": "Открыть телефон",
+  "key.categories.patsan": "Слово пацана",
+  "key.categories.misc": "Прочее"
+}
